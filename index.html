@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Post Tally</title>
+<meta name="description" content="One-tap post counter with daily and weekly goals for Instagram and TikTok.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Post Tally">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+@font-face{font-family:"Bricolage Grotesque";font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+
+/* Dark only. Two big red buttons, centered, with today and this week under each.
+   The weekly bar shows a red-to-green gradient: the closer to the weekly goal, the more green shows. */
+:root{
+  --bg:#000000; --surface:#151517; --surface-2:#232326; --fg:#FFFFFF; --muted:#8C8C92; --line:#2A2A2E;
+  --red:#E5202B; --red-down:#B3141D; --bad:#FF6B6B;
+  --f-display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;
+  --f-body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 var(--f-body);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+
+.screen{min-height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
+
+/* main */
+.top{display:flex;justify-content:flex-end}
+.gear{width:44px;height:44px;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0;margin-right:-10px}
+.gear svg{width:22px;height:22px}
+.buttons{flex:1;display:flex;flex-direction:column;justify-content:center;gap:26px;padding:4px 0 20px}
+.slot{display:flex;flex-direction:column;align-items:center;gap:10px}
+.big{width:100%;height:clamp(104px,19vh,210px);border:0;border-radius:32px;background:var(--red);color:#fff;
+  font:800 clamp(30px,9vw,40px)/1 var(--f-display);letter-spacing:-.01em;touch-action:manipulation;
+  transition:transform .1s ease,background-color .1s ease}
+.big:active{transform:scale(.97);background:var(--red-down)}
+.big.bump{animation:bump .25s ease}
+@keyframes bump{0%{transform:scale(.95);background:var(--red-down)}100%{transform:scale(1);background:var(--red)}}
+.wbar{position:relative;width:100%;height:10px;border-radius:999px;overflow:hidden;
+  background:linear-gradient(90deg,#E5202B 0%,#F2711C 35%,#F5C518 65%,#2BC55E 100%)}
+.wbar i{position:absolute;top:0;right:0;bottom:0;background:var(--surface-2);transition:width .35s ease}
+.stats{display:flex;gap:28px;justify-content:center;font-variant-numeric:tabular-nums}
+.stat{display:grid;justify-items:center;gap:2px}
+.stat b{font:600 21px/1.1 var(--f-body)}
+.stat b span{color:var(--muted);font-weight:400}
+.stat small{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+
+.others{display:grid;gap:4px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;border-top:1px solid var(--line);padding-top:14px}
+.orow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:18px}
+.orow.head{font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.orow .n{color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow span:not(.n){text-align:right;min-width:64px}
+
+/* setup */
+.setup{justify-content:center;gap:22px}
+.setup h1{font:800 40px/1 var(--f-display);letter-spacing:-.02em;margin:0}
+.setup form{display:grid;gap:14px}
+.pick-h{font:600 18px/1.3 var(--f-body);margin:0}
+.pick{display:grid;gap:10px}
+.pick button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.pick button b{font:600 18px var(--f-body)}
+.pick button span{font-size:13px;color:var(--muted)}
+.pick button[aria-pressed="true"]{border-color:var(--red)}
+.tip,.note{font-size:13.5px;color:var(--muted);margin:0}
+
+/* shared controls */
+.btn{border:0;border-radius:14px;padding:14px 18px;font-weight:600;background:var(--red);color:#fff;width:100%}
+.btn.secondary{background:var(--surface-2);color:var(--fg)}
+.btn.small{width:auto;padding:9px 14px;border-radius:12px;font-size:14px}
+.btn:disabled{opacity:.4;cursor:default}
+label.f{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.input{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:13px 14px;font-size:16px;color:var(--fg)}
+.setup-code{font:500 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;resize:none;word-break:break-all}
+.err-text{color:var(--bad);font-size:14px;margin:0}
+
+/* settings sheet */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.panel{background:#0D0D0F;width:100%;max-width:520px;max-height:92%;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;border-top:1px solid var(--line);
+  padding:18px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 28px) max(18px,env(safe-area-inset-left,0px));display:grid;gap:22px}
+.panel-h{display:flex;align-items:center;justify-content:space-between}
+.panel-h h2{font:800 22px var(--f-display);margin:0}
+.group{display:grid;gap:10px}
+.group>h3{font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+.gcard{background:var(--surface);border-radius:16px;padding:14px;display:grid;gap:12px}
+.goalrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.goalrow .gl{font-size:15px}
+.goalrow .gl small{display:block;color:var(--muted);font-size:12.5px}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stepper button{width:42px;height:42px;border:0;background:var(--surface-2);font-size:20px;line-height:1}
+.stepper input{width:54px;height:42px;border:0;text-align:center;background:var(--surface);font-weight:600;font-size:17px;-moz-appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.copyrow{display:flex;gap:8px;align-items:center}
+.copyrow .input{font-size:13px;padding:10px 12px;min-width:0}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.plist li:first-child{border-top:0;padding-top:0}
+.plist .t{color:var(--muted);width:72px;font-variant-numeric:tabular-nums}
+.plist .btn{margin-left:auto}
+
+/* toast */
+.toast{position:fixed;left:50%;z-index:30;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);
+  width:max-content;max-width:calc(100% - 32px);background:var(--surface-2);color:var(--fg);border-radius:16px;padding:10px 10px 10px 16px;
+  display:flex;align-items:center;gap:14px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.toast.plain{padding:12px 16px}
+.toast button{border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#000;font-weight:600}
+
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="loading" class="screen"></div>
+<div id="setup" class="screen setup" hidden></div>
+
+<div id="main" class="screen" hidden>
+  <div class="top">
+    <button class="gear" id="settingsBtn" type="button" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    </button>
+  </div>
+  <div class="buttons" id="buttons"></div>
+  <div class="others" id="others"></div>
+</div>
+
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+'use strict';
+
+// ------------------------------------------------------------ config
+const CONFIG = {
+  supabaseUrl: 'https://eihswusvxfwettkkiael.supabase.co',
+  supabaseKey: '', // not stored in this file: each phone enters it once as part of its setup code
+};
+const PLATFORMS = [
+  { id: 'instagram', name: 'Instagram' },
+  { id: 'tiktok', name: 'TikTok' },
+];
+const DEMO = new URLSearchParams(location.search).has('demo');
+const POLL_MS = 20000;
+
+// ------------------------------------------------------------ helpers
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const store = {
+  get(k) { try { return localStorage.getItem('tally.' + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('tally.' + k, v); } catch {} },
+  del(k) { try { localStorage.removeItem('tally.' + k); } catch {} },
+};
+function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function dayIndex(d) { return (d.getDay() + 6) % 7; } // Monday = 0
+function startOfWeek(d) { const x = startOfDay(d); x.setDate(x.getDate() - dayIndex(x)); return x; }
+const fmtTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const platformOf = (id) => PLATFORMS.find((p) => p.id === id);
+const isStandalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// Setup code = team code + database key, e.g. "TALLY-XXXX-XXXX sb_publishable_...". Order and spacing don't matter.
+function parseSetup(text) {
+  const t = String(text || '');
+  const code = (t.match(/TALLY-[A-Z0-9]{4}-[A-Z0-9]{4}/i) || [])[0];
+  const key = (t.match(/sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_.-]+/) || [])[0];
+  return { code: code ? code.toUpperCase() : null, key: key || null };
+}
+
+// ------------------------------------------------------------ data access
+class ApiError extends Error {}
+async function rpc(fn, args) {
+  const headers = { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey };
+  if (CONFIG.supabaseKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + CONFIG.supabaseKey;
+  let res;
+  try {
+    res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(args) });
+  } catch {
+    throw Object.assign(new ApiError('offline'), { kind: 'offline' });
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = ''; try { msg = JSON.parse(text).message || ''; } catch {}
+    throw Object.assign(new ApiError(msg || 'HTTP ' + res.status), { kind: /team code/i.test(msg) ? 'code' : 'server' });
+  }
+  return text ? JSON.parse(text) : null;
+}
+const liveApi = {
+  load: (code, since) => rpc('tally_load', { p_code: code, p_since: since }),
+  log: (code, member, platform) => rpc('tally_log_post', { p_code: code, p_member: member, p_platform: platform }),
+  remove: (code, id) => rpc('tally_delete_post', { p_code: code, p_post: id }),
+  saveMember: (code, m) => rpc('tally_save_member', { p_code: code, p_member: m.id, p_name: m.name, p_goal_instagram: m.goal_instagram, p_goal_tiktok: m.goal_tiktok }),
+  addMember: (code, m) => rpc('tally_add_member', { p_code: code, p_name: m.name, p_goal_instagram: m.goal_instagram, p_goal_tiktok: m.goal_tiktok }),
+};
+
+// Demo mode (?demo): made-up data kept in memory, for previewing the design.
+function demoApi() {
+  const members = [
+    { id: 'm1', name: 'Maxim', goal_instagram: 15, goal_tiktok: 15, sort_order: 0 },
+    { id: 'm2', name: 'Jaden', goal_instagram: 3, goal_tiktok: 3, sort_order: 1 },
+  ];
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const posts = []; const now = new Date(); const week0 = startOfWeek(now); const today = dayIndex(now);
+  for (let d = 0; d <= today; d++) for (const m of members) for (const p of PLATFORMS) {
+    const goal = m['goal_' + p.id];
+    const n = d < today ? Math.round(goal * (0.55 + rnd() * 0.6)) : Math.round(goal * (0.2 + rnd() * 0.3));
+    for (let i = 0; i < n; i++) {
+      const t = new Date(week0); t.setDate(t.getDate() + d);
+      if (d < today) t.setHours(9 + Math.floor(rnd() * 13), Math.floor(rnd() * 60));
+      else t.setTime(Math.max(startOfDay(now).getTime() + 60000 * i, now.getTime() - Math.floor(rnd() * 5 * 3600e3)));
+      posts.push({ id: 'd' + posts.length, member_id: m.id, platform: p.id, posted_at: t.toISOString() });
+    }
+  }
+  const wait = (v) => new Promise((r) => setTimeout(() => r(v), 90));
+  return {
+    load: () => wait({ members: members.map((m) => ({ ...m })), posts: posts.map((p) => ({ ...p })) }),
+    log: (c, member, platform) => { const p = { id: 'd' + Date.now() + Math.random(), member_id: member, platform, posted_at: new Date().toISOString() }; posts.push(p); return wait({ ...p }); },
+    remove: (c, id) => { const i = posts.findIndex((p) => p.id === id); if (i >= 0) posts.splice(i, 1); return wait(null); },
+    saveMember: (c, m) => { Object.assign(members.find((x) => x.id === m.id), m); return wait(null); },
+    addMember: (c, m) => { const n = { ...m, id: 'm' + Date.now(), sort_order: members.length }; members.push(n); return wait({ ...n }); },
+  };
+}
+const api = DEMO ? demoApi() : liveApi;
+
+// ------------------------------------------------------------ state
+const S = { code: null, meId: null, members: [], posts: [], loaded: false, mut: 0 };
+let tmpN = 0;
+const getMe = () => S.members.find((m) => m.id === S.meId) || null;
+const goalOf = (m, pid) => (m ? Number(m['goal_' + pid]) || 0 : 0);
+
+function tallyFor(memberId, pid, now = new Date()) {
+  const d0 = startOfDay(now).getTime(), w0 = startOfWeek(now).getTime();
+  let today = 0, week = 0;
+  for (const p of S.posts) {
+    if (p.member_id !== memberId || p.platform !== pid) continue;
+    const t = new Date(p.posted_at).getTime();
+    if (t >= w0) week++;
+    if (t >= d0) today++;
+  }
+  return { today, week };
+}
+
+async function refresh() {
+  const started = S.mut;
+  const data = await api.load(S.code, startOfWeek(new Date()).toISOString());
+  if (started !== S.mut) return false; // something changed locally meanwhile; the next refresh catches up
+  S.members = data.members || [];
+  S.posts = (data.posts || []).concat(S.posts.filter((p) => p.pending));
+  S.loaded = true;
+  return true;
+}
+
+// ------------------------------------------------------------ actions
+async function logPost(pid) {
+  const me = getMe(); if (!me) return;
+  const temp = { id: 'tmp' + (++tmpN), member_id: me.id, platform: pid, posted_at: new Date().toISOString(), pending: true };
+  S.posts.push(temp); S.mut++; renderMain(); bump(pid);
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  toast(`${platformOf(pid).name} +1`, { label: 'Undo', fn: () => undoTemp(temp) });
+  try {
+    const saved = await api.log(S.code, me.id, pid);
+    const i = S.posts.indexOf(temp);
+    if (temp.undo) { if (i >= 0) S.posts.splice(i, 1); S.mut++; renderMain(); api.remove(S.code, saved.id).catch(() => {}); return; }
+    temp.savedId = saved.id;
+    if (i >= 0) S.posts[i] = saved;
+    S.mut++; renderMain();
+  } catch (e) {
+    const i = S.posts.indexOf(temp); if (i >= 0) S.posts.splice(i, 1);
+    S.mut++; renderMain();
+    toast(e.kind === 'code' ? 'Team code stopped working. Sign in again in Settings.' : "Didn't save. Check your connection and tap again.");
+  }
+}
+function undoTemp(temp) {
+  if (temp.savedId) return removePost(temp.savedId);
+  temp.undo = true;
+  const i = S.posts.indexOf(temp); if (i >= 0) S.posts.splice(i, 1);
+  S.mut++; renderMain(); toast('Removed');
+}
+async function removePost(id) {
+  const i = S.posts.findIndex((p) => p.id === id); if (i < 0) return false;
+  const [p] = S.posts.splice(i, 1); S.mut++; renderMain();
+  try { await api.remove(S.code, id); toast('Removed'); return true; }
+  catch { S.posts.push(p); S.mut++; renderMain(); toast("Couldn't remove it. Try again."); return false; }
+}
+
+// ------------------------------------------------------------ main screen
+function buildButtons() {
+  const wrap = $('#buttons'); wrap.replaceChildren();
+  for (const p of PLATFORMS) {
+    wrap.append(h('div', { class: 'slot', 'data-p': p.id },
+      h('button', { class: 'big', type: 'button', text: p.name, onclick: () => logPost(p.id) }),
+      h('div', { class: 'stats' },
+        h('div', { class: 'stat' }, h('b', { class: 'today' }), h('small', { text: 'Today' })),
+        h('div', { class: 'stat' }, h('b', { class: 'week' }), h('small', { text: 'This week' }))),
+      h('div', { class: 'wbar', role: 'progressbar', 'aria-label': `${p.name} this week`, 'aria-valuemin': '0' }, h('i'))));
+  }
+}
+function bump(pid) {
+  const b = document.querySelector(`.slot[data-p="${pid}"] .big`); if (!b) return;
+  b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+}
+function setFraction(el, n, goal) {
+  el.replaceChildren(String(n), goal ? h('span', { text: ` / ${goal}` }) : null);
+}
+function renderMain() {
+  if ($('#main').hidden) return;
+  const now = new Date(); const me = getMe();
+  for (const p of PLATFORMS) {
+    const slot = document.querySelector(`.slot[data-p="${p.id}"]`);
+    const g = goalOf(me, p.id); const { today, week } = tallyFor(S.meId, p.id, now);
+    setFraction(slot.querySelector('.today'), today, g);
+    setFraction(slot.querySelector('.week'), week, g * 7);
+    const pct = g ? Math.min(100, (week / (g * 7)) * 100) : 0;
+    const bar = slot.querySelector('.wbar');
+    bar.querySelector('i').style.width = (100 - pct) + '%'; // covers the part of the gradient not reached yet
+    bar.setAttribute('aria-valuemax', String(g * 7)); bar.setAttribute('aria-valuenow', String(week));
+    slot.querySelector('.big').setAttribute('aria-label', `Log ${p.name} post. ${today} of ${g} today.`);
+  }
+  const others = S.members.filter((m) => m.id !== S.meId);
+  const box = $('#others'); box.replaceChildren(); box.hidden = !others.length;
+  if (!others.length) return;
+  box.append(h('div', { class: 'orow head' }, h('span', { class: 'n', style: 'color:inherit;font-weight:400', text: '' }), h('span', { text: 'Today' }), h('span', { text: 'Week' })));
+  for (const m of others) for (const p of PLATFORMS) {
+    const g = goalOf(m, p.id); const { today, week } = tallyFor(m.id, p.id, now);
+    box.append(h('div', { class: 'orow' }, h('span', { class: 'n', text: `${m.name} · ${p.name}` }), h('span', { text: `${today}/${g}` }), h('span', { text: `${week}/${g * 7}` })));
+  }
+}
+
+// ------------------------------------------------------------ screens
+function show(id) { for (const s of ['loading', 'setup', 'main']) $('#' + s).hidden = s !== id; }
+
+function showSetup(step, errorMsg) {
+  show('setup');
+  const box = $('#setup'); box.replaceChildren(h('h1', { text: 'Post Tally' }));
+  if (step === 'offline') {
+    box.append(h('p', { class: 'tip', text: "Couldn't connect. Check your internet connection." }),
+      h('button', { class: 'btn', type: 'button', text: 'Try again', onclick: () => location.reload() }));
+    return;
+  }
+  if (step === 'code') {
+    const input = h('textarea', { class: 'input setup-code', id: 'codeInput', rows: '3', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: 'Paste your setup code' });
+    const err = h('p', { class: 'err-text', text: errorMsg || '', hidden: !errorMsg });
+    const btn = h('button', { class: 'btn', type: 'submit', text: 'Continue' });
+    box.append(h('form', { onsubmit: async (e) => {
+      e.preventDefault();
+      const { code, key } = parseSetup(input.value);
+      if (!code || !key) { err.textContent = "That setup code isn't complete. Copy the whole thing and paste it again."; err.hidden = false; input.focus(); return; }
+      btn.disabled = true; btn.textContent = 'Checking…'; err.hidden = true; S.code = code; CONFIG.supabaseKey = key;
+      try { await refresh(); store.set('code', code); store.set('key', key); showSetup('who'); }
+      catch (ex) {
+        btn.disabled = false; btn.textContent = 'Continue';
+        err.textContent = ex.kind === 'code' ? "That setup code doesn't match." : ex.kind === 'offline' ? "Couldn't connect. Check your internet." : "That setup code didn't work. Copy the whole thing and paste it again.";
+        err.hidden = false;
+      }
+    } }, h('label', { class: 'f', for: 'codeInput' }, 'Setup code', input), err, btn));
+    if (!isStandalone() && /iPhone|iPad/i.test(navigator.userAgent)) box.append(h('p', { class: 'tip', text: 'First tap Share, then Add to Home Screen, and open Post Tally from there. Then paste the setup code.' }));
+    return;
+  }
+  if (step === 'who') {
+    const pick = h('div', { class: 'pick' });
+    for (const m of S.members) {
+      pick.append(h('button', { type: 'button', onclick: () => { S.meId = m.id; store.set('me', m.id); startMain(); } },
+        h('b', { text: m.name }), h('span', { text: `${goalOf(m, 'instagram')} IG · ${goalOf(m, 'tiktok')} TT a day` })));
+    }
+    box.append(h('h2', { class: 'pick-h', text: 'Who uses this phone?' }), pick);
+  }
+}
+
+let pollTimer = null;
+function startMain() {
+  show('main');
+  if (!$('#buttons').children.length) buildButtons();
+  renderMain();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (document.visibilityState === 'visible') softRefresh(); }, POLL_MS);
+}
+async function softRefresh() {
+  try { if (await refresh()) renderMain(); }
+  catch (e) { if (e.kind === 'code') signOut("This phone's setup code no longer works. Paste the new one."); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#main').hidden) softRefresh(); });
+
+function signOut(msg) {
+  store.del('code'); store.del('key'); store.del('me'); CONFIG.supabaseKey = '';
+  S.code = null; S.meId = null; S.members = []; S.posts = []; S.loaded = false;
+  clearInterval(pollTimer); closeSheet();
+  showSetup('code', msg);
+}
+
+// ------------------------------------------------------------ settings
+function openSheet(build) { const panel = $('#panel'); panel.replaceChildren(); build(panel); $('#sheet').hidden = false; }
+function closeSheet() { $('#sheet').hidden = true; $('#panel').replaceChildren(); }
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+function stepper(id, value, onchange) {
+  const clamp = (v) => Math.max(0, Math.min(500, v | 0));
+  const input = h('input', { id, type: 'number', inputmode: 'numeric', min: '0', max: '500', value: String(value) });
+  const set = (v) => { input.value = String(clamp(v)); onchange(+input.value); };
+  input.addEventListener('input', () => onchange(clamp(parseInt(input.value, 10) || 0)));
+  return h('div', { class: 'stepper' },
+    h('button', { type: 'button', 'aria-label': 'Less', text: '−', onclick: () => set((parseInt(input.value, 10) || 0) - 1) }),
+    input,
+    h('button', { type: 'button', 'aria-label': 'More', text: '+', onclick: () => set((parseInt(input.value, 10) || 0) + 1) }));
+}
+
+function memberEditor(m, isNew) {
+  const draft = { id: m.id, name: m.name, goal_instagram: goalOf(m, 'instagram'), goal_tiktok: goalOf(m, 'tiktok') };
+  const key = isNew ? 'new' : m.id;
+  const name = h('input', { class: 'input', id: 'name-' + key, value: draft.name, maxlength: '40', placeholder: 'Name', autocomplete: 'off' });
+  const save = h('button', { class: 'btn small', type: 'button', text: isNew ? 'Add' : 'Save', disabled: true });
+  const weekly = {};
+  const dirty = () => {
+    draft.name = name.value;
+    for (const p of PLATFORMS) weekly[p.id].textContent = `${draft['goal_' + p.id] * 7} a week`;
+    const changed = isNew ? draft.name.trim().length > 0
+      : draft.name.trim() !== m.name || draft.goal_instagram !== goalOf(m, 'instagram') || draft.goal_tiktok !== goalOf(m, 'tiktok');
+    save.disabled = !changed || !draft.name.trim();
+    if (!isNew && !save.disabled) save.textContent = 'Save';
+  };
+  name.addEventListener('input', dirty);
+  const rows = PLATFORMS.map((p) => {
+    weekly[p.id] = h('small');
+    return h('div', { class: 'goalrow' },
+      h('label', { class: 'gl', for: `g-${key}-${p.id}` }, `${p.name} per day`, weekly[p.id]),
+      stepper(`g-${key}-${p.id}`, draft['goal_' + p.id], (v) => { draft['goal_' + p.id] = v; dirty(); }));
+  });
+  save.addEventListener('click', async () => {
+    save.disabled = true; save.textContent = 'Saving…';
+    const payload = { ...draft, name: draft.name.trim() };
+    try {
+      if (isNew) { S.members.push(await api.addMember(S.code, payload)); }
+      else { await api.saveMember(S.code, payload); Object.assign(m, payload); }
+      S.mut++; renderMain(); toast(isNew ? `${payload.name} added` : 'Saved');
+      if (isNew) openSettings(); else save.textContent = 'Saved';
+    } catch (e) {
+      save.disabled = false; save.textContent = isNew ? 'Add' : 'Save';
+      toast(e.kind === 'offline' ? "Couldn't save. Check your connection." : "Couldn't save. Try again.");
+    }
+  });
+  dirty();
+  return h('div', { class: 'gcard' }, h('label', { class: 'f', for: 'name-' + key }, isNew ? 'New person' : 'Name', name), rows,
+    h('div', { style: 'display:flex;justify-content:flex-end' }, save));
+}
+
+async function copyText(text, input) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { input.focus(); input.select(); toast('Select the text and copy it'); }
+}
+
+function openSettings() {
+  openSheet((panel) => {
+    panel.append(h('div', { class: 'panel-h' }, h('h2', { text: 'Settings' }), h('button', { class: 'btn small secondary', type: 'button', text: 'Done', onclick: closeSheet })));
+
+    // fix mistakes: my posts today
+    const d0 = startOfDay(new Date()).getTime();
+    const mine = S.posts.filter((p) => p.member_id === S.meId && !p.pending && new Date(p.posted_at).getTime() >= d0)
+      .sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at));
+    const list = h('ul', { class: 'plist' });
+    for (const p of mine) {
+      const li = h('li', null, h('span', { class: 't', text: fmtTime(new Date(p.posted_at)) }), h('span', { text: platformOf(p.platform)?.name || p.platform }));
+      li.append(h('button', { class: 'btn small secondary', type: 'button', text: 'Remove', onclick: async () => { if (await removePost(p.id)) li.remove(); } }));
+      list.append(li);
+    }
+    panel.append(h('div', { class: 'group' }, h('h3', { text: 'My posts today' }),
+      mine.length ? h('div', { class: 'gcard' }, list) : h('p', { class: 'note', text: 'None yet.' })));
+
+    panel.append(h('div', { class: 'group' }, h('h3', { text: 'Daily goals' }), S.members.map((m) => memberEditor(m, false))));
+
+    if (!DEMO) {
+      const link = `${location.origin}${location.pathname}`;
+      const setup = `${S.code} ${CONFIG.supabaseKey}`;
+      const linkInput = h('input', { class: 'input', id: 'inviteLink', readonly: true, value: link });
+      const setupInput = h('input', { class: 'input', id: 'inviteSetup', readonly: true, value: setup });
+      panel.append(h('div', { class: 'group' }, h('h3', { text: 'Invite' }),
+        h('div', { class: 'gcard' },
+          h('p', { class: 'note', text: 'Send the link and the setup code privately. They add the link to their Home Screen, open it, and paste the code.' }),
+          h('div', { class: 'copyrow' }, linkInput, h('button', { class: 'btn small secondary', type: 'button', text: 'Copy', onclick: () => copyText(link, linkInput) })),
+          h('div', { class: 'copyrow' }, setupInput, h('button', { class: 'btn small secondary', type: 'button', text: 'Copy', onclick: () => copyText(setup, setupInput) })))));
+    }
+
+    const pick = h('div', { class: 'pick' });
+    for (const m of S.members) {
+      pick.append(h('button', { type: 'button', 'aria-pressed': String(m.id === S.meId), onclick: () => { S.meId = m.id; store.set('me', m.id); closeSheet(); renderMain(); } },
+        h('b', { text: m.name }), h('span', { text: m.id === S.meId ? 'This phone' : 'Switch' })));
+    }
+    const adder = h('div', { hidden: true }, memberEditor({ id: null, name: '', goal_instagram: 3, goal_tiktok: 3 }, true));
+    panel.append(h('div', { class: 'group' }, h('h3', { text: 'Who uses this phone' }), pick,
+      h('button', { class: 'btn secondary', type: 'button', text: 'Add another person', onclick: (e) => { adder.hidden = false; e.currentTarget.hidden = true; } }), adder,
+      DEMO ? null : h('button', { class: 'btn secondary', type: 'button', text: 'Sign out of this phone', onclick: () => signOut() })));
+  });
+}
+$('#settingsBtn').addEventListener('click', openSettings);
+
+// ------------------------------------------------------------ toast
+let toastTimer = null;
+function toast(msg, action) {
+  const t = $('#toast');
+  const kids = [h('span', { text: msg })];
+  if (action) kids.push(h('button', { type: 'button', text: action.label, onclick: () => { hideToast(); action.fn(); } }));
+  t.replaceChildren(...kids);
+  t.classList.toggle('plain', !action);
+  t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, action ? 5000 : 2500);
+}
+function hideToast() { $('#toast').hidden = true; }
+
+// ------------------------------------------------------------ boot
+async function boot() {
+  if (DEMO) { S.code = 'DEMO'; S.meId = 'm1'; }
+  else {
+    CONFIG.supabaseKey = store.get('key') || '';
+    S.code = store.get('code'); S.meId = store.get('me');
+    if (!S.code || !CONFIG.supabaseKey) return showSetup('code');
+  }
+  try { await refresh(); if (!DEMO) store.set('code', S.code); }
+  catch (e) {
+    if (e.kind === 'code') { store.del('code'); store.del('key'); CONFIG.supabaseKey = ''; return showSetup('code', "That setup code doesn't work anymore. Paste the new one."); }
+    return showSetup('offline');
+  }
+  if (!getMe()) return showSetup('who');
+  startMain();
+}
+boot();
+</script>
+</body>
+</html>
