@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Post Tally</title>
+<title>Post Count</title>
 <meta name="description" content="One-tap post counter with daily and weekly goals for Instagram and TikTok.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Post Tally">
+<meta name="apple-mobile-web-app-title" content="Post Count">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -357,7 +357,7 @@ function show(id) { for (const s of ['loading', 'setup', 'main']) $('#' + s).hid
 
 function showSetup(step, errorMsg) {
   show('setup');
-  const box = $('#setup'); box.replaceChildren(h('h1', { text: 'Post Tally' }));
+  const box = $('#setup'); box.replaceChildren(h('h1', { text: 'Post Count' }));
   if (step === 'offline') {
     box.append(h('p', { class: 'tip', text: "Couldn't connect. Check your internet connection." }),
       h('button', { class: 'btn', type: 'button', text: 'Try again', onclick: () => location.reload() }));
@@ -379,7 +379,7 @@ function showSetup(step, errorMsg) {
         err.hidden = false;
       }
     } }, h('label', { class: 'f', for: 'codeInput' }, 'Setup code', input), err, btn));
-    if (!isStandalone() && /iPhone|iPad/i.test(navigator.userAgent)) box.append(h('p', { class: 'tip', text: 'First tap Share, then Add to Home Screen, and open Post Tally from there. Then paste the setup code.' }));
+    if (!isStandalone() && /iPhone|iPad/i.test(navigator.userAgent)) box.append(h('p', { class: 'tip', text: 'First tap Share, then Add to Home Screen, and open Post Count from there. Then paste the setup code.' }));
     return;
   }
   if (step === 'who') {

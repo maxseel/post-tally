@@ -1,6 +1,6 @@
 {
-  "name": "Post Tally",
-  "short_name": "Post Tally",
+  "name": "Post Count",
+  "short_name": "Post Count",
   "description": "One-tap post counter with daily and weekly goals for Instagram and TikTok.",
   "display": "standalone",
   "background_color": "#000000",

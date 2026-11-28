@@ -1,4 +1,4 @@
-# Post Tally
+# Post Count
 
 One-tap post counter for Instagram and TikTok, with daily and weekly goals per person.
 
