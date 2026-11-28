@@ -114,12 +114,12 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--muted)}
 .plist .t{color:var(--muted);width:72px;font-variant-numeric:tabular-nums}
 .plist .btn{margin-left:auto}
 
-/* toast */
-.toast{position:fixed;left:50%;z-index:30;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);
+/* toast: raised well above the bottom edge so swiping up to leave the app doesn't hit Undo */
+.toast{position:fixed;left:50%;z-index:30;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);pointer-events:none;transform:translateX(-50%);
   width:max-content;max-width:calc(100% - 32px);background:var(--surface-2);color:var(--fg);border-radius:16px;padding:10px 10px 10px 16px;
   display:flex;align-items:center;gap:14px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 .toast.plain{padding:12px 16px}
-.toast button{border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#000;font-weight:600}
+.toast button{pointer-events:auto;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#000;font-weight:600}
 
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
