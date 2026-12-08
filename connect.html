@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connect Accounts</title>
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+@font-face{font-family:"Bricolage Grotesque";font-weight:800;font-display:swap;src:url(fonts/bricolage-grotesque-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+/* Same look as Post Count: black, one red action, plain text. */
+:root{--bg:#000;--surface:#151517;--fg:#fff;--muted:#8C8C92;--line:#2A2A2E;--red:#E5202B;--red-down:#B3141D;--good:#3DDC84;--bad:#FF6B6B;
+  --f-display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;--f-body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 var(--f-body);-webkit-text-size-adjust:100%}
+main{min-height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:20px;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
+  padding-top:calc(env(safe-area-inset-top,0px) + 32px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px)}
+h1{font:800 34px/1.05 var(--f-display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+p{margin:0;color:var(--muted);max-width:42ch}
+.btn{display:block;width:100%;border:0;border-radius:18px;padding:18px;font:600 17px var(--f-body);background:var(--red);color:#fff;text-align:center;text-decoration:none;cursor:pointer}
+.btn:active{background:var(--red-down)}
+.btn.secondary{background:var(--surface);color:var(--fg)}
+.btn:disabled{opacity:.45}
+label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+textarea{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:12px 14px;font:500 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;resize:none;word-break:break-all}
+.status{font-size:15px;color:var(--fg)}
+.status.ok{color:var(--good)} .status.err{color:var(--bad)}
+.note{font-size:13px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="main">
+  <h1>Connect accounts</h1>
+  <p id="lede">Connect a TikTok account so Post Count can pull each video's views, likes, comments and shares.</p>
+
+  <label id="codeWrap" for="setup" hidden>Setup code
+    <textarea id="setup" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your setup code"></textarea>
+  </label>
+  <p class="status" id="status" role="status" aria-live="polite" hidden></p>
+  <button class="btn" id="connect" type="button">Connect TikTok account</button>
+  <a class="btn secondary" id="back" href="./">Back to Post Count</a>
+  <p class="note" id="tip">To add your second account, log out of TikTok in this browser first, or switch accounts on TikTok's login page.</p>
+</main>
+<script>
+'use strict';
+const FN = 'https://eihswusvxfwettkkiael.supabase.co/functions/v1/tiktok-connect';
+const $ = (s) => document.querySelector(s);
+const store = { get(k) { try { return localStorage.getItem('tally.' + k); } catch { return null; } } };
+function setStatus(text, kind) { const s = $('#status'); s.textContent = text; s.className = 'status' + (kind ? ' ' + kind : ''); s.hidden = !text; }
+function teamCode() {
+  const saved = store.get('code');
+  if (saved) return saved;
+  const m = ($('#setup').value || '').match(/TALLY-[A-Z0-9]{4}-[A-Z0-9]{4}/i);
+  return m ? m[0].toUpperCase() : null;
+}
+async function call(body) {
+  const res = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let data = {}; try { data = await res.json(); } catch {}
+  if (!res.ok || data.error) throw new Error(data.error || ('Error ' + res.status));
+  return data;
+}
+
+$('#connect').addEventListener('click', async () => {
+  const code = teamCode();
+  if (!code) { $('#codeWrap').hidden = false; setStatus('Paste your setup code first.', 'err'); $('#setup').focus(); return; }
+  $('#connect').disabled = true; setStatus('Opening TikTok…');
+  try { const { url } = await call({ action: 'start', team_code: code }); location.href = url; }
+  catch (e) { $('#connect').disabled = false; setStatus(e.message, 'err'); }
+});
+
+(async function init() {
+  const q = new URLSearchParams(location.search);
+  if (!store.get('code')) $('#codeWrap').hidden = false;
+  if (q.get('error')) {
+    history.replaceState(null, '', location.pathname);
+    setStatus('TikTok said: ' + (q.get('error_description') || q.get('error')) + '. Try again.', 'err');
+    return;
+  }
+  const code = q.get('code'), state = q.get('state');
+  if (!code || !state) return;
+  history.replaceState(null, '', location.pathname); // don't resubmit on reload
+  $('#codeWrap').hidden = true; $('#connect').disabled = true;
+  setStatus('Connecting and pulling your videos…');
+  try {
+    const r = await call({ action: 'callback', code, state });
+    setStatus(r.sync_error
+      ? `Connected ${r.account}, but pulling videos failed: ${r.sync_error}`
+      : `Connected ${r.account}. Pulled ${r.videos} video${r.videos === 1 ? '' : 's'} from the last 60 days.`, r.sync_error ? 'err' : 'ok');
+    $('#connect').textContent = 'Connect another TikTok account';
+  } catch (e) {
+    setStatus(e.message, 'err');
+  } finally { $('#connect').disabled = false; }
+})();
+</script>
+</body>
+</html>
