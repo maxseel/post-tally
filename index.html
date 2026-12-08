@@ -135,6 +135,8 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--muted)}
 .plist .v{font-variant-numeric:tabular-nums;min-width:0}
 .plist .v small{display:block;color:var(--muted);font-size:12.5px}
 .plist .lvl{width:20px;height:20px;flex:none}
+.plist .vlink{color:inherit;text-decoration:none}
+.credit{margin-left:auto;flex:none;max-width:112px;background:var(--surface-2);color:var(--fg);border:0;border-radius:10px;padding:8px 10px;font:600 13px var(--f-body)}
 
 /* toast: raised well above the bottom edge so swiping up to leave the app doesn't hit Undo */
 .toast{position:fixed;left:50%;z-index:30;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);pointer-events:none;transform:translateX(-50%);
@@ -243,6 +245,7 @@ const liveApi = {
   saveMember: (code, m) => rpc('tally_save_member', { p_code: code, p_member: m.id, p_name: m.name, p_goal_instagram: m.goal_instagram, p_goal_tiktok: m.goal_tiktok }),
   addMember: (code, m) => rpc('tally_add_member', { p_code: code, p_name: m.name, p_goal_instagram: m.goal_instagram, p_goal_tiktok: m.goal_tiktok }),
   social: (code) => rpc('tally_social_load', { p_code: code }),
+  setCredit: (code, post, member) => rpc('tally_set_credit', { p_code: code, p_post: post, p_member: member }),
 };
 
 // Demo mode (?demo): made-up data kept in memory, for previewing the design.
@@ -277,8 +280,10 @@ function demoApi() {
         sp.push({ id: mid + i, member_id: mid, platform: 'tiktok', posted_at: new Date(now.getTime() - (i % 4) * 864e5 - i * 3600e3).toISOString(),
           views: v, likes: Math.round(v * 0.1), comments: Math.round(v * 0.002), shares: Math.round(v * 0.004), url: null, title: '' });
       });
+      sp.push({ id: 'u1', member_id: null, platform: 'tiktok', posted_at: now.toISOString(), views: 3554, likes: 300, comments: 4, shares: 12, url: null, title: '' });
       return wait({ accounts: [{ id: 'a1', platform: 'tiktok', name: 'maximseelig', last_synced_at: new Date(now.getTime() - 2 * 3600e3).toISOString(), has_error: false }], posts: sp });
     },
+    setCredit: () => wait(null),
   };
 }
 const api = DEMO ? demoApi() : liveApi;
@@ -653,30 +658,58 @@ function renderBadges() {
   }
   panel.append(h('div', { class: 'group' }, h('h3', { text: 'Next badge' }), nextBox));
 
-  // Top videos
+  // Top videos. Maxim can change who gets credit for any video.
+  const owner = canSeeAllBadges();
   const top = [...mine].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
   if (top.length) {
-    const list = h('ul', { class: 'plist' });
-    for (const p of top) {
-      const lvl = levelOf(p.views);
-      const d = new Date(p.posted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      const li = h('li', null,
-        lvl ? h('span', { style: `color:${lvl.color};display:grid` }, svgIcon(lvl, 'lvl')) : h('span', { class: 'lvl' }),
-        h('span', { class: 'v' }, `${fmtNum(p.views)} views`, h('small', { text: `${d} · ${fmtNum(p.likes)} likes · ${fmtNum(p.shares)} shares` })));
-      if (typeof p.url === 'string' && p.url.startsWith('https://')) li.append(h('a', { class: 'btn small secondary', href: p.url, target: '_blank', rel: 'noopener', text: 'Open' }));
-      list.append(li);
-    }
-    panel.append(h('div', { class: 'group' }, h('h3', { text: 'Top videos' }), h('div', { class: 'gcard' }, list)));
+    panel.append(h('div', { class: 'group' }, h('h3', { text: 'Top videos' }),
+      h('div', { class: 'gcard' }, h('ul', { class: 'plist' }, top.map((p) => videoRow(p, owner))))));
+  }
+
+  // Maxim only: the biggest videos nobody is credited for yet
+  const uncredited = all.filter((p) => !p.member_id);
+  if (owner && uncredited.length) {
+    const bigOnes = [...uncredited].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
+    panel.append(h('div', { class: 'group' }, h('h3', { text: 'Not credited yet' }),
+      h('p', { class: 'note', text: "Videos are credited automatically only when the taps make it clear who posted. Pick who posted these. Tap a video's views to open it." }),
+      h('div', { class: 'gcard' }, h('ul', { class: 'plist' }, bigOnes.map((p) => videoRow(p, true))))));
   }
 
   // Freshness and fine print
   const accts = S.social.accounts || [];
   const synced = accts.map((a) => a.last_synced_at).filter(Boolean).sort()[0];
-  const uncredited = all.filter((p) => !p.member_id).length;
   const notes = [`TikTok numbers, updated ${ago(synced)}. Instagram isn't connected yet.`];
   if (accts.some((a) => a.has_error)) notes.push('One TikTok account has a connection problem. Reconnect it on the connect page.');
-  if (uncredited) notes.push(`${uncredited} video${uncredited === 1 ? " isn't" : "s aren't"} credited to anyone, mostly from before the app.`);
+  if (uncredited.length) notes.push(`${uncredited.length} video${uncredited.length === 1 ? " isn't" : "s aren't"} credited to anyone.`);
   panel.append(h('div', { class: 'group' }, notes.map((t) => h('p', { class: 'note', text: t }))));
+}
+
+function videoRow(p, withCredit) {
+  const lvl = levelOf(p.views);
+  const d = new Date(p.posted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const text = [`${fmtNum(p.views)} views`, h('small', { text: `${d} · ${fmtNum(p.likes)} likes · ${fmtNum(p.shares)} shares` })];
+  const body = typeof p.url === 'string' && p.url.startsWith('https://')
+    ? h('a', { class: 'v vlink', href: p.url, target: '_blank', rel: 'noopener' }, text)
+    : h('span', { class: 'v' }, text);
+  const li = h('li', null,
+    lvl ? h('span', { style: `color:${lvl.color};display:grid` }, svgIcon(lvl, 'lvl')) : h('span', { class: 'lvl' }),
+    body);
+  if (withCredit) li.append(creditSelect(p));
+  return li;
+}
+
+function creditSelect(p) {
+  const sel = h('select', { class: 'credit', 'aria-label': 'Who posted this video' });
+  for (const m of S.members) sel.append(h('option', { value: m.id, text: m.name, selected: p.member_id === m.id }));
+  sel.append(h('option', { value: '', text: 'Nobody', selected: !p.member_id }));
+  sel.addEventListener('change', async () => {
+    const prev = p.member_id;
+    const val = sel.value || null;
+    p.member_id = val; p.credit = 'manual';
+    try { await api.setCredit(S.code, p.id, val); toast('Credit saved'); renderBadges(); }
+    catch { p.member_id = prev; sel.value = prev || ''; toast("Couldn't save that. Try again."); }
+  });
+  return sel;
 }
 $('#badgesBtn').addEventListener('click', openBadges);
 
