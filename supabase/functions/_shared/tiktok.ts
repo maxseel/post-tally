@@ -32,6 +32,7 @@ export function authorizeUrl(state: string) {
   const { key } = clientCreds();
   const p = new URLSearchParams({
     client_key: key, scope: TIKTOK_SCOPES, response_type: "code", redirect_uri: REDIRECT_URI, state,
+    disable_auto_auth: "1", // always show TikTok's screen, so a second account can be chosen
   });
   return `https://www.tiktok.com/v2/auth/authorize/?${p}`;
 }
