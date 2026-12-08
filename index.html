@@ -596,8 +596,10 @@ function ago(iso) {
 }
 
 let badgeFor = null;
+// The first person (Maxim) can look at everyone's badges; everyone else sees only their own.
+const canSeeAllBadges = () => !!S.members.length && S.members[0].id === S.meId;
 async function openBadges() {
-  badgeFor = badgeFor || S.meId;
+  badgeFor = canSeeAllBadges() ? (badgeFor || S.meId) : S.meId;
   openSheet((panel) => {
     panel.append(h('div', { class: 'panel-h' }, h('h2', { text: 'Badges' }), h('button', { class: 'btn small secondary', type: 'button', text: 'Done', onclick: closeSheet })));
     panel.append(h('p', { class: 'note', id: 'badgeStatus', text: 'Loading TikTok numbers…' }));
@@ -613,6 +615,7 @@ async function openBadges() {
 
 function renderBadges() {
   if ($('#sheet').hidden || !S.social) return;
+  if (!canSeeAllBadges()) badgeFor = S.meId;
   const panel = $('#panel');
   const all = S.social.posts || [];
   const mine = all.filter((p) => p.member_id === badgeFor);
@@ -622,7 +625,7 @@ function renderBadges() {
 
   panel.replaceChildren(h('div', { class: 'panel-h' }, h('h2', { text: 'Badges' }), h('button', { class: 'btn small secondary', type: 'button', text: 'Done', onclick: closeSheet })));
 
-  if (S.members.length > 1) {
+  if (S.members.length > 1 && canSeeAllBadges()) {
     panel.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Whose badges' },
       S.members.map((m) => h('button', { type: 'button', 'aria-pressed': String(m.id === badgeFor), text: m.id === S.meId ? `${m.name} (you)` : m.name,
         onclick: () => { badgeFor = m.id; renderBadges(); } }))));
