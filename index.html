@@ -601,6 +601,7 @@ function ago(iso) {
 }
 
 let badgeFor = null;
+let showAllUncredited = false;
 // The first person (Maxim) can look at everyone's badges; everyone else sees only their own.
 const canSeeAllBadges = () => !!S.members.length && S.members[0].id === S.meId;
 async function openBadges() {
@@ -669,10 +670,16 @@ function renderBadges() {
   // Maxim only: the biggest videos nobody is credited for yet
   const uncredited = all.filter((p) => !p.member_id);
   if (owner && uncredited.length) {
-    const bigOnes = [...uncredited].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
-    panel.append(h('div', { class: 'group' }, h('h3', { text: 'Not credited yet' }),
-      h('p', { class: 'note', text: "Videos are credited automatically only when the taps make it clear who posted. Pick who posted these. Tap a video's views to open it." }),
-      h('div', { class: 'gcard' }, h('ul', { class: 'plist' }, bigOnes.map((p) => videoRow(p, true))))));
+    const sorted = [...uncredited].sort((a, b) => (b.views || 0) - (a.views || 0));
+    const shown = sorted.slice(0, showAllUncredited ? 50 : 5);
+    const more = sorted.length > 5
+      ? h('button', { class: 'btn secondary', type: 'button',
+          text: showAllUncredited ? 'Show fewer' : `Show ${Math.min(sorted.length, 50) - 5} more`,
+          onclick: () => { showAllUncredited = !showAllUncredited; renderBadges(); } })
+      : null;
+    panel.append(h('div', { class: 'group' }, h('h3', { text: `Not credited yet (${sorted.length})` }),
+      h('p', { class: 'note', text: "Videos are credited automatically only when the taps make it clear who posted. Pick who posted these, biggest first. Tap a video's views to open it." }),
+      h('div', { class: 'gcard' }, h('ul', { class: 'plist' }, shown.map((p) => videoRow(p, true)))), more));
   }
 
   // Freshness and fine print
@@ -701,7 +708,7 @@ function videoRow(p, withCredit) {
 function creditSelect(p) {
   const sel = h('select', { class: 'credit', 'aria-label': 'Who posted this video' });
   for (const m of S.members) sel.append(h('option', { value: m.id, text: m.name, selected: p.member_id === m.id }));
-  sel.append(h('option', { value: '', text: 'Nobody', selected: !p.member_id }));
+  sel.append(h('option', { value: '', text: 'Not credited', selected: !p.member_id }));
   sel.addEventListener('change', async () => {
     const prev = p.member_id;
     const val = sel.value || null;
